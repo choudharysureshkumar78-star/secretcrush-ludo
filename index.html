@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Secret Crush — 2P Ludo Partner Arena</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0b1017;
+    --panel: #141d29;
+    --panel-2: #1c2838;
+    --text: #f3f6fa;
+    --muted: #9fb0c7;
+    --red: #e53935;
+    --red-dark: #9e1b18;
+    --red-soft: rgba(229, 57, 53, 0.18);
+    --blue: #1e88e5;
+    --blue-dark: #125391;
+    --blue-soft: rgba(30, 136, 229, 0.18);
+    --green: #2e7d32;
+    --yellow: #fbc02d;
+    --active-glow: #00e676;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 460px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 10px 10px;
+    gap: 8px;
+  }
+
+  .top-hud {
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .player-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1.5px solid transparent;
+    min-width: 0;
+    flex: 1;
+    transition: all 0.2s ease;
+  }
+
+  .player-pill.red.active {
+    border-color: var(--red);
+    background: var(--red-soft);
+    box-shadow: 0 0 12px rgba(229,57,53,0.28);
+  }
+
+  .player-pill.blue.active {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    box-shadow: 0 0 12px rgba(30,136,229,0.28);
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 2px solid #fff;
+  }
+  .dot.red { background: var(--red); }
+  .dot.blue { background: var(--blue); }
+
+  .p-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .p-name {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .p-home {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .sync-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+  .sync-dot.live {
+    background: var(--active-glow);
+    box-shadow: 0 0 8px var(--active-glow);
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 14px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+
+  .turn-strip {
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.08);
+    gap: 8px;
+  }
+
+  .turn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: var(--active-glow);
+  }
+
+  .turn-badge.red-turn { color: #ff6b66; }
+  .turn-badge.blue-turn { color: #64b5f6; }
+  .turn-badge.wait-turn { color: var(--muted); font-weight: 700; }
+
+  .countdown-pill {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+
+  .countdown-pill.urgent {
+    background: rgba(239, 68, 68, 0.25);
+    border-color: #ef4444;
+    color: #ff8a80;
+  }
+
+  .status-mini {
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 165px;
+  }
+
+  .board-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: #ffffff;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 3px solid #1e293b;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  }
+
+  .grid-15 {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    grid-template-rows: repeat(15, 1fr);
+  }
+
+  .cell {
+    border: 0.5px solid rgba(30, 41, 59, 0.25);
+    background: #ffffff;
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .cell.red-yard { background: var(--red); border-color: rgba(0,0,0,0.12); }
+  .cell.green-yard { background: var(--green); border-color: rgba(0,0,0,0.12); }
+  .cell.blue-yard { background: var(--blue); border-color: rgba(0,0,0,0.12); }
+  .cell.yellow-yard { background: var(--yellow); border-color: rgba(0,0,0,0.12); }
+
+  .cell.red-path { background: var(--red); }
+  .cell.green-path { background: var(--green); }
+  .cell.blue-path { background: var(--blue); }
+  .cell.yellow-path { background: var(--yellow); }
+
+  .cell.red-start { background: #ffcdd2; }
+  .cell.green-start { background: #c8e6c9; }
+  .cell.blue-start { background: #bbdefb; }
+  .cell.yellow-start { background: #fff9c4; }
+
+  .cell.star { background: #f1f5f9; }
+  .cell.star::after {
+    content: "★";
+    font-size: clamp(10px, 2.7vw, 15px);
+    color: #475569;
+  }
+
+  .yard-card {
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    background: #ffffff;
+    border-radius: 16px;
+    border: 2.5px solid #1e293b;
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,0.06);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .yard-card.tl { top: 6%; left: 6%; }
+  .yard-card.tr { top: 6%; right: 6%; }
+  .yard-card.bl { bottom: 6%; left: 6%; }
+  .yard-card.br { bottom: 6%; right: 6%; }
+
+  .center-home {
+    position: absolute;
+    left: 40%;
+    top: 40%;
+    width: 20%;
+    height: 20%;
+    z-index: 2;
+    pointer-events: none;
+    border: 2px solid #1e293b;
+    background: #ffffff;
+  }
+  .center-home svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .tokens-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .token {
+    position: absolute;
+    width: 6.6667%;
+    height: 6.6667%;
+    transform: translate(-50%, -50%) scale(1);
+    transition: left 0.15s linear, top 0.15s linear, transform 0.15s ease;
+    display: grid;
+    place-items: center;
+    z-index: 6;
+  }
+
+  .token-inner {
+    width: 78%;
+    height: 78%;
+    border-radius: 50%;
+    border: 2.2px solid #0f172a;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.42);
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .token-inner::after {
+    content: "";
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1.5px solid #0f172a;
+  }
+
+  .token.red .token-inner { background: var(--red); }
+  .token.blue .token-inner { background: var(--blue); }
+
+  .token.hopping .token-inner {
+    transform: scale(1.22) translateY(-3px);
+    box-shadow: 0 6px 10px rgba(0,0,0,0.5);
+  }
+
+  .token.movable {
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 10;
+  }
+
+  .token.movable .token-inner {
+    animation: pulseRing 0.9s infinite alternate ease-in-out;
+    box-shadow: 0 0 0 3px var(--active-glow), 0 0 12px var(--active-glow);
+  }
+
+  @keyframes pulseRing {
+    from { transform: scale(1); }
+    to { transform: scale(1.14); }
+  }
+
+  .bottom-dock {
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .dice-btn {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    border: 2.5px solid #334155;
+    background: #fffdf7;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 7px;
+    gap: 2px;
+    cursor: pointer;
+    flex-shrink: 0;
+    box-shadow: 0 5px 0 #0f172a;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .dice-btn:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #0f172a;
+  }
+
+  .dice-btn:disabled {
+    opacity: 0.52;
+    cursor: default;
+  }
+
+  .dice-btn.theme-red {
+    border-color: var(--red);
+    background: #fff5f5;
+    box-shadow: 0 5px 0 var(--red-dark);
+  }
+
+  .dice-btn.theme-blue {
+    border-color: var(--blue);
+    background: #f2f8ff;
+    box-shadow: 0 5px 0 var(--blue-dark);
+  }
+
+  .dice-btn.rolling {
+    animation: diceShake 0.22s infinite alternate;
+  }
+
+  @keyframes diceShake {
+    from { transform: rotate(-7deg) scale(1.04); }
+    to { transform: rotate(7deg) scale(1.04); }
+  }
+
+  .pip {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    align-self: center;
+    justify-self: center;
+    background: transparent;
+  }
+
+  .dice-btn.theme-red .pip.on { background: var(--red); }
+  .dice-btn.theme-blue .pip.on { background: var(--blue); }
+
+  .dock-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dock-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    margin-bottom: 2px;
+  }
+
+  .dock-sub {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+
+  .mini-reset {
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 30;
+  }
+  .modal-backdrop.show { display: flex; }
+
+  .modal-card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--panel);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 18px;
+    padding: 20px;
+    text-align: center;
+  }
+  .modal-card h2 { margin: 0 0 8px; font-size: 20px; }
+  .modal-card p { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; }
+  .modal-btn {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: none;
+    background: var(--active-glow);
+    color: #062112;
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="top-hud">
+    <div id="pill-red" class="player-pill red active">
+      <span class="dot red"></span>
+      <div class="p-info">
+        <span id="name-red" class="p-name">Anita</span>
+        <span id="home-red" class="p-home">0/4 Home</span>
+      </div>
+    </div>
+
+    <div id="pill-blue" class="player-pill blue">
+      <span class="dot blue"></span>
+      <div class="p-info">
+        <span id="name-blue" class="p-name">Suresh Patel</span>
+        <span id="home-blue" class="p-home">0/4 Home</span>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <span id="sync-dot" class="sync-dot" title="Partner Sync Status"></span>
+      <button id="sound-btn" class="icon-btn" title="Sound">🔊</button>
+    </div>
+  </div>
+
+  <div class="turn-strip">
+    <div id="turn-indicator" class="turn-badge red-turn">Now your turn</div>
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <span id="status-mini" class="status-mini">Dice roll karein</span>
+      <span id="countdown-pill" class="countdown-pill">15</span>
+    </div>
+  </div>
+
+  <div class="board-wrap" id="board-wrap">
+    <div class="grid-15" id="grid-15"></div>
+
+    <div class="yard-card tl"></div>
+    <div class="yard-card tr"></div>
+    <div class="yard-card bl"></div>
+    <div class="yard-card br"></div>
+
+    <div class="center-home">
+      <svg viewBox="0 0 100 100">
+        <polygon points="0,0 0,100 50,50" fill="#e53935" stroke="#1e293b" stroke-width="2"/>
+        <polygon points="0,0 100,0 50,50" fill="#2e7d32" stroke="#1e293b" stroke-width="2"/>
+        <polygon points="100,0 100,100 50,50" fill="#1e88e5" stroke="#1e293b" stroke-width="2"/>
+        <polygon points="0,100 100,100 50,50" fill="#fbc02d" stroke="#1e293b" stroke-width="2"/>
+      </svg>
+    </div>
+
+    <div class="tokens-layer" id="tokens-layer"></div>
+  </div>
+
+  <div class="bottom-dock">
+    <button id="dice-btn" class="dice-btn theme-red" aria-label="Roll Dice"></button>
+    <div class="dock-text">
+      <div id="dock-title" class="dock-title">Now your turn</div>
+      <div id="dock-sub" class="dock-sub">Dice tap karein (15s countdown)</div>
+    </div>
+    <button id="restart-btn" class="mini-reset">Restart</button>
+  </div>
+</div>
+
+<div id="end-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <h2 id="winner-title">Match Over!</h2>
+    <p id="winner-desc">Sabhi 4 gotiyan ghar pahunch gayi.</p>
+    <button id="play-again-btn" class="modal-btn">Play Again</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // Permanent Config: once hosted on GitHub Pages, set DEFAULT_RELAY_WSS once if desired.
+  // Can also be passed dynamically per partner match via URL query: ?room=...&p1=...&p2=...&p1_name=...&p2_name=...&role=red|blue&relay=wss://...
+  const DEFAULT_RELAY_WSS = "";
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+
+  function parseStartParam(raw) {
+    // Format: r_<roomId>__p1_<id>__p2_<id>__role_<red|blue>__n1_<name>__n2_<name>
+    const out = {};
+    if (!raw) return out;
+    raw.split("__").forEach(part => {
+      if (part.startsWith("r_")) out.room = part.slice(2);
+      else if (part.startsWith("p1_")) out.p1 = part.slice(3);
+      else if (part.startsWith("p2_")) out.p2 = part.slice(3);
+      else if (part.startsWith("role_")) out.role = part.slice(5);
+      else if (part.startsWith("n1_")) out.p1_name = decodeURIComponent(part.slice(3));
+      else if (part.startsWith("n2_")) out.p2_name = decodeURIComponent(part.slice(3));
+    });
+    return out;
+  }
+
+  const sp = parseStartParam(startParam);
+  const roomId = params.get("room") || sp.room || "";
+  const p1Id = params.get("p1") || sp.p1 || "";
+  const p2Id = params.get("p2") || sp.p2 || "";
+  const p1Name = params.get("p1_name") || sp.p1_name || ((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) || "Anita");
+  const p2Name = params.get("p2_name") || sp.p2_name || "Suresh Patel";
+  const relayUrl = params.get("relay") || DEFAULT_RELAY_WSS;
+
+  const tgUserId = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || "");
+  let myRole = params.get("role") || sp.role || "";
+  if (!myRole) {
+    if (tgUserId && p1Id && tgUserId === String(p1Id)) myRole = "red";
+    else if (tgUserId && p2Id && tgUserId === String(p2Id)) myRole = "blue";
+  }
+  const isOnlinePartnerMode = Boolean(roomId && relayUrl);
+
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freq, duration = 0.09, type = "sine", gainVal = 0.12, delay = 0) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(gainVal, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  const SFX = {
+    tick: (urgent = false) => playTone(urgent ? 920 : 620, 0.045, "triangle", urgent ? 0.11 : 0.06),
+    roll: () => {
+      playTone(340, 0.06, "square", 0.07, 0);
+      playTone(460, 0.06, "square", 0.07, 0.06);
+      playTone(620, 0.08, "triangle", 0.09, 0.12);
+    },
+    step: (stepIdx = 0) => playTone(420 + (stepIdx % 6) * 55, 0.065, "sine", 0.11),
+    six: () => {
+      playTone(587.33, 0.08, "triangle", 0.12, 0);
+      playTone(880, 0.14, "triangle", 0.14, 0.08);
+    },
+    capture: () => {
+      playTone(660, 0.08, "sawtooth", 0.12, 0);
+      playTone(330, 0.16, "sawtooth", 0.12, 0.08);
+    },
+    home: () => {
+      playTone(523.25, 0.08, "triangle", 0.13, 0);
+      playTone(659.25, 0.08, "triangle", 0.13, 0.08);
+      playTone(783.99, 0.16, "triangle", 0.14, 0.16);
+    },
+    win: () => {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.15, "triangle", 0.15, i * 0.11));
+    }
+  };
+
+  const PERIMETER = [
+    [6,1],[6,2],[6,3],[6,4],[6,5],
+    [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+    [0,7],[0,8],
+    [1,8],[2,8],[3,8],[4,8],[5,8],
+    [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+    [7,14],[8,14],
+    [8,13],[8,12],[8,11],[8,10],[8,9],
+    [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+    [14,7],[14,6],
+    [13,6],[12,6],[11,6],[10,6],[9,6],
+    [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+    [7,0],[6,0]
+  ];
+
+  const HOME_SLOTS = {
+    red:  [[1.85, 1.85], [1.85, 3.15], [3.15, 1.85], [3.15, 3.15]],
+    blue: [[10.85, 10.85], [10.85, 12.15], [12.15, 10.85], [12.15, 12.15]]
+  };
+
+  const HOME_STRETCH = {
+    red:  [[7.0, 1.0], [7.0, 2.0], [7.0, 3.0], [7.0, 4.0], [7.0, 5.0], [7.0, 6.15]],
+    blue: [[7.0, 13.0], [7.0, 12.0], [7.0, 11.0], [7.0, 10.0], [7.0, 9.0], [7.0, 7.85]]
+  };
+
+  const START_OFFSET = { red: 0, blue: 26 };
+  const SAFE_ABS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+  const ROLL_SEC = 15;
+  const MOVE_SEC = 10;
+
+  const PIP_MAP = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  let state = null;
+  let countdownTimer = null;
+  let autoMoveTimeout = null;
+  let isAnimating = false;
+  let ws = null;
+
+  const gridEl = document.getElementById("grid-15");
+  const tokensLayerEl = document.getElementById("tokens-layer");
+  const diceBtn = document.getElementById("dice-btn");
+  const turnIndicator = document.getElementById("turn-indicator");
+  const countdownPill = document.getElementById("countdown-pill");
+  const statusMini = document.getElementById("status-mini");
+  const dockTitle = document.getElementById("dock-title");
+  const dockSub = document.getElementById("dock-sub");
+  const pillRed = document.getElementById("pill-red");
+  const pillBlue = document.getElementById("pill-blue");
+  const nameRed = document.getElementById("name-red");
+  const nameBlue = document.getElementById("name-blue");
+  const homeRed = document.getElementById("home-red");
+  const homeBlue = document.getElementById("home-blue");
+  const syncDot = document.getElementById("sync-dot");
+  const soundBtn = document.getElementById("sound-btn");
+  const restartBtn = document.getElementById("restart-btn");
+  const endModal = document.getElementById("end-modal");
+  const winnerTitle = document.getElementById("winner-title");
+  const winnerDesc = document.getElementById("winner-desc");
+  const playAgainBtn = document.getElementById("play-again-btn");
+
+  nameRed.textContent = p1Name;
+  nameBlue.textContent = p2Name;
+
+  function canControlActiveTurn() {
+    if (!isOnlinePartnerMode) return true;
+    if (!myRole) return false;
+    return currentPlayer().color === myRole;
+  }
+
+  function broadcastEvent(payload) {
+    if (!isOnlinePartnerMode || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({
+      room: roomId,
+      p1: p1Id,
+      p2: p2Id,
+      senderRole: myRole,
+      senderUserId: tgUserId,
+      ...payload
+    }));
+  }
+
+  function connectRelay() {
+    if (!isOnlinePartnerMode) return;
+    const sep = relayUrl.includes("?") ? "&" : "?";
+    const url = `${relayUrl}${sep}room=${encodeURIComponent(roomId)}&uid=${encodeURIComponent(tgUserId)}&p1=${encodeURIComponent(p1Id)}&p2=${encodeURIComponent(p2Id)}`;
+    try {
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        syncDot.classList.add("live");
+        broadcastEvent({ type: "hello" });
+      };
+      ws.onclose = () => {
+        syncDot.classList.remove("live");
+        setTimeout(connectRelay, 2500);
+      };
+      ws.onerror = () => {
+        syncDot.classList.remove("live");
+      };
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.room && msg.room !== roomId) return;
+          if (msg.senderUserId && tgUserId && String(msg.senderUserId) === String(tgUserId)) return;
+          if (msg.type === "roll_result") {
+            applyRemoteRoll(msg.rolled);
+          } else if (msg.type === "move_token") {
+            executeStepMove(msg.tokenIdx, true);
+          } else if (msg.type === "restart") {
+            createMatch(true);
+          }
+        } catch (_) {}
+      };
+    } catch (_) {}
+  }
+
+  function buildBoardGrid() {
+    gridEl.innerHTML = "";
+    const redStretch = new Set(["7,1","7,2","7,3","7,4","7,5"]);
+    const greenStretch = new Set(["1,7","2,7","3,7","4,7","5,7"]);
+    const blueStretch = new Set(["7,9","7,10","7,11","7,12","7,13"]);
+    const yellowStretch = new Set(["9,7","10,7","11,7","12,7","13,7"]);
+    const stars = new Set(["2,6","6,12","12,8","8,2"]);
+
+    for (let r = 0; r < 15; r++) {
+      for (let c = 0; c < 15; c++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        const key = `${r},${c}`;
+
+        if (r < 6 && c < 6) cell.classList.add("red-yard");
+        else if (r < 6 && c >= 9) cell.classList.add("green-yard");
+        else if (r >= 9 && c >= 9) cell.classList.add("blue-yard");
+        else if (r >= 9 && c < 6) cell.classList.add("yellow-yard");
+        else if (redStretch.has(key)) cell.classList.add("red-path");
+        else if (greenStretch.has(key)) cell.classList.add("green-path");
+        else if (blueStretch.has(key)) cell.classList.add("blue-path");
+        else if (yellowStretch.has(key)) cell.classList.add("yellow-path");
+        else if (key === "6,1") cell.classList.add("red-start");
+        else if (key === "1,8") cell.classList.add("green-start");
+        else if (key === "8,13") cell.classList.add("blue-start");
+        else if (key === "13,6") cell.classList.add("yellow-start");
+        else if (stars.has(key)) cell.classList.add("star");
+
+        gridEl.appendChild(cell);
+      }
+    }
+  }
+
+  function buildDicePips() {
+    diceBtn.innerHTML = "";
+    for (let i = 0; i < 9; i++) {
+      const pip = document.createElement("span");
+      pip.className = "pip";
+      diceBtn.appendChild(pip);
+    }
+  }
+
+  function renderDiceFace(val) {
+    const pips = diceBtn.querySelectorAll(".pip");
+    pips.forEach((p, idx) => {
+      p.classList.toggle("on", Boolean(val && PIP_MAP[val] && PIP_MAP[val].includes(idx)));
+    });
+  }
+
+  function relToAbs(color, relPos) {
+    return (START_OFFSET[color] + relPos) % 52;
+  }
+
+  function getGridRC(color, pos, tokenIdx) {
+    if (pos === -1) return HOME_SLOTS[color][tokenIdx];
+    if (pos >= 0 && pos <= 50) {
+      const [r, c] = PERIMETER[relToAbs(color, pos)];
+      return [r, c];
+    }
+    if (pos >= 51 && pos <= 56) {
+      return HOME_STRETCH[color][pos - 51];
+    }
+    return HOME_SLOTS[color][tokenIdx];
+  }
+
+  function getValidTokens(player, dice) {
+    if (!dice) return [];
+    const res = [];
+    player.tokens.forEach((pos, idx) => {
+      if (pos === 56) return;
+      if (pos === -1) {
+        if (dice === 6) res.push(idx);
+      } else if (pos + dice <= 56) {
+        res.push(idx);
+      }
+    });
+    return res;
+  }
+
+  function clearTimers() {
+    if (countdownTimer) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+    if (autoMoveTimeout) {
+      clearTimeout(autoMoveTimeout);
+      autoMoveTimeout = null;
+    }
+  }
+
+  function startCountdown(seconds, onExpire) {
+    clearTimers();
+    state.countdown = seconds;
+    updateCountdownUI();
+
+    countdownTimer = setInterval(() => {
+      if (!state || state.phase === "FINISHED" || isAnimating) return;
+      state.countdown -= 1;
+      updateCountdownUI();
+      if (state.countdown > 0 && state.countdown <= 3) {
+        SFX.tick(true);
+      }
+      if (state.countdown <= 0) {
+        clearTimers();
+        onExpire();
+      }
+    }, 1000);
+  }
+
+  function updateCountdownUI() {
+    const val = Math.max(0, state ? state.countdown : 0);
+    countdownPill.textContent = String(val);
+    countdownPill.classList.toggle("urgent", val > 0 && val <= 3);
+  }
+
+  function createMatch(fromRemote = false) {
+    clearTimers();
+    isAnimating = false;
+    endModal.classList.remove("show");
+
+    state = {
+      players: [
+        { id: "red", name: p1Name, color: "red", tokens: [-1, -1, -1, -1], sixes: 0 },
+        { id: "blue", name: p2Name, color: "blue", tokens: [-1, -1, -1, -1], sixes: 0 }
+      ],
+      turnIdx: 0,
+      phase: "ROLL",
+      dice: null,
+      countdown: ROLL_SEC,
+      status: "Dice roll karein",
+      hoppingToken: null
+    };
+
+    if (!fromRemote) broadcastEvent({ type: "restart" });
+    renderAll();
+    beginRollPhase();
+  }
+
+  function currentPlayer() {
+    return state.players[state.turnIdx];
+  }
+
+  function opponentPlayer() {
+    return state.players[1 - state.turnIdx];
+  }
+
+  function passTurn(msg) {
+    currentPlayer().sixes = 0;
+    state.turnIdx = 1 - state.turnIdx;
+    state.phase = "ROLL";
+    state.dice = null;
+    state.status = msg;
+    renderAll();
+    beginRollPhase();
+  }
+
+  function beginRollPhase() {
+    if (!state || state.phase === "FINISHED") return;
+    state.phase = "ROLL";
+    renderAll();
+    startCountdown(ROLL_SEC, () => {
+      if (!state || state.phase !== "ROLL" || isAnimating) return;
+      passTurn(`${currentPlayer().name} (15s) time out`);
+    });
+  }
+
+  function beginMovePhase() {
+    if (!state || state.phase !== "MOVE") return;
+    const cur = currentPlayer();
+    const valid = getValidTokens(cur, state.dice);
+
+    if (valid.length === 0) {
+      passTurn("Koi goti nahi chal sakti");
+      return;
+    }
+
+    if (valid.length === 1) {
+      state.status = "Ek hi goti chal sakti hai — apne aap chal rahi hai";
+      renderAll();
+      autoMoveTimeout = setTimeout(() => {
+        if (!state || state.phase !== "MOVE" || isAnimating) return;
+        executeStepMove(valid[0], true);
+      }, 420);
+      return;
+    }
+
+    state.status = canControlActiveTurn() ? "Goti par tap karein" : `${cur.name} goti chal raha hai`;
+    renderAll();
+    startCountdown(MOVE_SEC, () => {
+      if (!state || state.phase !== "MOVE" || isAnimating) return;
+      const nowValid = getValidTokens(currentPlayer(), state.dice);
+      if (nowValid.length > 0) {
+        executeStepMove(nowValid[0], true);
+      } else {
+        passTurn("Move time out");
+      }
+    });
+  }
+
+  function applyRemoteRoll(rolled) {
+    if (!state || state.phase !== "ROLL") return;
+    clearTimers();
+    isAnimating = true;
+    diceBtn.disabled = true;
+    diceBtn.classList.add("rolling");
+    SFX.roll();
+
+    setTimeout(() => {
+      diceBtn.classList.remove("rolling");
+      state.dice = rolled;
+      renderDiceFace(rolled);
+      const cur = currentPlayer();
+      if (rolled === 6) {
+        cur.sixes += 1;
+        SFX.six();
+      } else {
+        cur.sixes = 0;
+      }
+      isAnimating = false;
+
+      if (cur.sixes >= 3) {
+        passTurn("Lagatar teen 6 — turn change");
+        return;
+      }
+      const valid = getValidTokens(cur, rolled);
+      if (valid.length === 0) {
+        passTurn(`${rolled} aaya — koi goti nahi nikal sakti`);
+        return;
+      }
+      state.phase = "MOVE";
+      beginMovePhase();
+    }, 320);
+  }
+
+  function onDiceTap() {
+    if (!state || state.phase !== "ROLL" || isAnimating) return;
+    if (!canControlActiveTurn()) return;
+
+    clearTimers();
+    isAnimating = true;
+    diceBtn.disabled = true;
+    diceBtn.classList.add("rolling");
+    SFX.roll();
+
+    let ticks = 0;
+    const anim = setInterval(() => {
+      ticks += 1;
+      renderDiceFace(Math.floor(Math.random() * 6) + 1);
+      if (ticks >= 5) {
+        clearInterval(anim);
+        diceBtn.classList.remove("rolling");
+        const rolled = Math.floor(Math.random() * 6) + 1;
+        state.dice = rolled;
+        renderDiceFace(rolled);
+        broadcastEvent({ type: "roll_result", rolled });
+
+        const cur = currentPlayer();
+        if (rolled === 6) {
+          cur.sixes += 1;
+          SFX.six();
+        } else {
+          cur.sixes = 0;
+        }
+
+        isAnimating = false;
+
+        if (cur.sixes >= 3) {
+          passTurn("Lagatar teen 6 — turn change");
+          return;
+        }
+
+        const valid = getValidTokens(cur, rolled);
+        if (valid.length === 0) {
+          passTurn(`${rolled} aaya — koi goti nahi nikal sakti`);
+          return;
+        }
+
+        state.phase = "MOVE";
+        beginMovePhase();
+      }
+    }, 65);
+  }
+
+  function executeStepMove(tokenIdx, isAutoOrRemote = false) {
+    if (!state || state.phase !== "MOVE" || isAnimating) return;
+    if (!isAutoOrRemote && !canControlActiveTurn()) return;
+
+    clearTimers();
+
+    const cur = currentPlayer();
+    const dice = state.dice;
+    const valid = getValidTokens(cur, dice);
+    if (!valid.includes(tokenIdx)) return;
+
+    if (!isAutoOrRemote) {
+      broadcastEvent({ type: "move_token", tokenIdx });
+    }
+
+    isAnimating = true;
+    const startPos = cur.tokens[tokenIdx];
+
+    const stepsPath = [];
+    if (startPos === -1) {
+      stepsPath.push(0);
+    } else {
+      for (let s = 1; s <= dice; s++) {
+        stepsPath.push(startPos + s);
+      }
+    }
+
+    let i = 0;
+    function stepNext() {
+      if (i >= stepsPath.length) {
+        finishMove(tokenIdx, dice, stepsPath[stepsPath.length - 1]);
+        return;
+      }
+      cur.tokens[tokenIdx] = stepsPath[i];
+      state.hoppingToken = { color: cur.color, idx: tokenIdx };
+      SFX.step(i);
+      renderTokens();
+      i += 1;
+      setTimeout(stepNext, 165);
+    }
+
+    stepNext();
+  }
+
+  function finishMove(tokenIdx, dice, finalPos) {
+    state.hoppingToken = null;
+    const cur = currentPlayer();
+    const opp = opponentPlayer();
+    let captured = false;
+
+    if (finalPos >= 0 && finalPos <= 50) {
+      const absIdx = relToAbs(cur.color, finalPos);
+      if (!SAFE_ABS.has(absIdx)) {
+        opp.tokens.forEach((oPos, oIdx) => {
+          if (oPos >= 0 && oPos <= 50 && relToAbs(opp.color, oPos) === absIdx) {
+            opp.tokens[oIdx] = -1;
+            captured = true;
+          }
+        });
+      }
+    }
+
+    if (captured) SFX.capture();
+    if (finalPos === 56) SFX.home();
+
+    isAnimating = false;
+
+    if (cur.tokens.every(p => p === 56)) {
+      state.phase = "FINISHED";
+      state.status = `${cur.name} jeet gaya!`;
+      renderAll();
+      SFX.win();
+      winnerTitle.textContent = `${cur.name} Won!`;
+      winnerDesc.textContent = `${cur.name} (${cur.color.toUpperCase()}) ne sabhi 4 gotiyan ghar pahuncha di.`;
+      endModal.classList.add("show");
+      return;
+    }
+
+    const bonusTurn = dice === 6 || captured || finalPos === 56;
+    if (bonusTurn) {
+      state.phase = "ROLL";
+      state.dice = null;
+      state.status = captured ? "Goti kat gayi! Dobara roll karein" : (finalPos === 56 ? "Goti ghar pahunchi! Bonus roll" : "6 aaya! Dobara roll karein");
+      renderAll();
+      beginRollPhase();
+    } else {
+      passTurn(captured ? "Goti kat gayi" : "Turn badli");
+    }
+  }
+
+  function renderTokens() {
+    tokensLayerEl.innerHTML = "";
+    const cur = currentPlayer();
+    const movableSet = new Set();
+    if (state.phase === "MOVE" && !isAnimating && canControlActiveTurn()) {
+      getValidTokens(cur, state.dice).forEach(idx => movableSet.add(`${cur.color}:${idx}`));
+    }
+
+    const groups = new Map();
+    state.players.forEach(p => {
+      p.tokens.forEach((pos, idx) => {
+        const [gr, gc] = getGridRC(p.color, pos, idx);
+        const key = `${Math.round(gr * 2)},${Math.round(gc * 2)}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ player: p, idx, gr, gc });
+      });
+    });
+
+    groups.forEach(list => {
+      const total = list.length;
+      list.forEach((item, i) => {
+        const { player, idx, gr, gc } = item;
+        let cx = (gc + 0.5) * (100 / 15);
+        let cy = (gr + 0.5) * (100 / 15);
+
+        if (total > 1) {
+          const angle = (2 * Math.PI * i) / total;
+          const radPct = 1.45;
+          cx += radPct * Math.cos(angle);
+          cy += radPct * Math.sin(angle);
+        }
+
+        const el = document.createElement("div");
+        el.className = `token ${player.color}`;
+        el.style.left = `${cx}%`;
+        el.style.top = `${cy}%`;
+
+        if (state.hoppingToken && state.hoppingToken.color === player.color && state.hoppingToken.idx === idx) {
+          el.classList.add("hopping");
+        }
+
+        const isMovable = movableSet.has(`${player.color}:${idx}`);
+        if (isMovable) {
+          el.classList.add("movable");
+          el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            executeStepMove(idx, false);
+          });
+        }
+
+        const inner = document.createElement("div");
+        inner.className = "token-inner";
+        el.appendChild(inner);
+        tokensLayerEl.appendChild(el);
+      });
+    });
+  }
+
+  function renderAll() {
+    const pRed = state.players[0];
+    const pBlue = state.players[1];
+    const cur = currentPlayer();
+    const mine = canControlActiveTurn();
+
+    homeRed.textContent = `${pRed.tokens.filter(x => x === 56).length}/4 Home`;
+    homeBlue.textContent = `${pBlue.tokens.filter(x => x === 56).length}/4 Home`;
+
+    pillRed.classList.toggle("active", cur.color === "red" && state.phase !== "FINISHED");
+    pillBlue.classList.toggle("active", cur.color === "blue" && state.phase !== "FINISHED");
+
+    diceBtn.classList.remove("theme-red", "theme-blue");
+    diceBtn.classList.add(cur.color === "red" ? "theme-red" : "theme-blue");
+    renderDiceFace(state.dice);
+
+    if (state.phase === "FINISHED") {
+      turnIndicator.className = `turn-badge ${cur.color === "red" ? "red-turn" : "blue-turn"}`;
+      turnIndicator.textContent = "Match Over";
+    } else if (mine) {
+      turnIndicator.className = `turn-badge ${cur.color === "red" ? "red-turn" : "blue-turn"}`;
+      turnIndicator.textContent = "Now your turn";
+    } else {
+      turnIndicator.className = "turn-badge wait-turn";
+      turnIndicator.textContent = `${cur.name}'s turn`;
+    }
+
+    statusMini.textContent = state.status || "";
+
+    if (state.phase === "ROLL") {
+      diceBtn.disabled = isAnimating || !mine;
+      dockTitle.textContent = mine ? `Now your turn (${cur.name})` : `${cur.name} roll kar raha hai`;
+      dockSub.textContent = mine ? `Dice tap karein (${ROLL_SEC} → 0s)` : `Intezar karein (${ROLL_SEC} → 0s)`;
+    } else if (state.phase === "MOVE") {
+      diceBtn.disabled = true;
+      const valid = getValidTokens(cur, state.dice);
+      dockTitle.textContent = mine ? `Now your turn (${cur.name})` : `${cur.name} goti chal raha hai`;
+      dockSub.textContent = valid.length === 1
+        ? "1 hi goti chal sakti hai — auto move..."
+        : (mine ? `Goti par tap karein (${MOVE_SEC} → 0s)` : `Intezar karein (${MOVE_SEC} → 0s)`);
+    } else {
+      diceBtn.disabled = true;
+      dockTitle.textContent = "Match Over";
+      dockSub.textContent = state.status;
+    }
+
+    updateCountdownUI();
+    renderTokens();
+  }
+
+  soundBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    if (soundEnabled) {
+      ensureAudio();
+      SFX.tick(false);
+    }
+  });
+
+  diceBtn.addEventListener("click", onDiceTap);
+  restartBtn.addEventListener("click", () => createMatch(false));
+  playAgainBtn.addEventListener("click", () => createMatch(false));
+
+  buildBoardGrid();
+  buildDicePips();
+  createMatch(true);
+  connectRelay();
+})();
+</script>
+</body>
+</html>
